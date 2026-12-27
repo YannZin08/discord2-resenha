@@ -22,6 +22,9 @@ interface Peer {
   ignoreOffer: boolean;
   micAudio: HTMLAudioElement;
   screenAudio: HTMLAudioElement;
+  /** Voice and screen audio through a gain node, so the volume can go above 100% (see amplify). */
+  micAmp: Amp | null;
+  screenAmp: Amp | null;
   streams: Map<string, MediaStream>;
   media: MediaInfo;
   analyser: { node: AnalyserNode; data: Float32Array<ArrayBuffer>; streamId: string } | null;
@@ -33,6 +36,32 @@ interface Peer {
   /** Our mic/camera/screen tracks are on this connection (the polite side waits for the first offer). */
   localAttached: boolean;
 }
+
+/** A remote stream played through a gain node into its own audio element. */
+interface Amp {
+  stream: MediaStream;
+  source: MediaStreamAudioSourceNode;
+  gain: GainNode;
+  out: HTMLAudioElement;
+}
+
+/**
+ * Wave shaper curve for amplified voices. Input is the signal at half scale (so up to 2x fits in
+ * [-1, 1]); output is unchanged up to 80% of full scale and then rounds off smoothly below 100%.
+ */
+const SOFT_CLIP = (() => {
+  const n = 4096;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = ((i / (n - 1)) * 2 - 1) * 2;
+    const a = Math.abs(x);
+    curve[i] = Math.sign(x) * (a <= 0.8 ? a : 0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2));
+  }
+  return curve;
+})();
+
+/** Highest "Volume do usuário" / "Volume da transmissão", like Discord. */
+export const MAX_USER_VOLUME = 200;
 
 export interface PeerInfo {
   userId: number;
@@ -684,29 +713,83 @@ export class Voice {
   private applyOutput() {
     const sink = this.prefs.get('outputDevice');
     const out = this.prefs.get('outputVolume') / 100;
+    const silent = this.deaf() || this.serverDeaf();
+    // The gain path only once the audio context runs; until then (or without Web Audio) the plain
+    // element plays, capped at 100%.
+    const amped = this.audioCtx?.state === 'running';
     for (const p of this.peers.values()) {
       // Voice and screen-share audio have separate volumes, like Discord.
-      const levels: [HTMLAudioElement, number][] = [
-        [p.micAudio, this.userVolume(p.userId)],
-        [p.screenAudio, this.streamVolume(p.userId)],
+      const levels: [HTMLAudioElement, Amp | null, number][] = [
+        [p.micAudio, p.micAmp, this.userVolume(p.userId)],
+        [p.screenAudio, p.screenAmp, this.streamVolume(p.userId)],
       ];
-      for (const [el, level] of levels) {
-        el.muted = this.deaf() || this.serverDeaf() || level === 0;
-        el.volume = Math.min(1, (level / 100) * out);
-        const withSink = el as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
+      for (const [el, amp, level] of levels) {
+        const player = amp && amped ? amp.out : el;
+        if (amp && amped) {
+          // The original element keeps playing, muted: Chrome only feeds a remote stream to Web Audio while it does.
+          el.muted = true;
+          amp.out.muted = silent || level === 0;
+          // SOFT_CLIP reads its input at half scale, so it can take up to 2x without clamping.
+          amp.gain.gain.value = (level / 100) * out * 0.5;
+        } else {
+          el.muted = silent || level === 0;
+          el.volume = Math.min(1, (level / 100) * out);
+          if (amp) amp.out.muted = true;
+        }
+        const withSink = player as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
         if (withSink.setSinkId && sink) withSink.setSinkId(sink === 'default' ? '' : sink).catch(() => undefined);
       }
     }
   }
 
+  /** Routes a remote stream through a gain node, so its volume can go up to 200%. */
+  private amplify(stream: MediaStream, cur: Amp | null): Amp | null {
+    if (cur?.stream === stream) return cur;
+    this.dropAmp(cur);
+    try {
+      const ctx = this.context();
+      const source = ctx.createMediaStreamSource(stream);
+      const gain = ctx.createGain();
+      // A loud voice pushed to 200% would clip: peaks get rounded off instead (see SOFT_CLIP).
+      const clip = ctx.createWaveShaper();
+      clip.curve = SOFT_CLIP;
+      clip.oversample = '2x';
+      const dest = ctx.createMediaStreamDestination();
+      source.connect(gain).connect(clip).connect(dest);
+      const out = new Audio();
+      out.autoplay = true;
+      out.muted = true;
+      out.srcObject = dest.stream;
+      void out.play().catch(() => undefined);
+      return { stream, source, gain, out };
+    } catch {
+      return null;
+    }
+  }
+
+  private dropAmp(a: Amp | null) {
+    if (!a) return;
+    a.source.disconnect();
+    a.gain.disconnect();
+    a.out.srcObject = null;
+  }
+
+  /** The shared audio context (speaking meters and amplified voices); output follows it once it runs. */
+  private context(): AudioContext {
+    if (!this.audioCtx) {
+      this.audioCtx = new AudioContext();
+      this.audioCtx.onstatechange = () => this.applyOutput();
+    }
+    if (this.audioCtx.state === 'suspended') void this.audioCtx.resume();
+    return this.audioCtx;
+  }
+
   private makeAnalyser(stream: MediaStream) {
     try {
-      this.audioCtx ??= new AudioContext();
-      if (this.audioCtx.state === 'suspended') void this.audioCtx.resume();
-      const node = this.audioCtx.createAnalyser();
+      const node = this.context().createAnalyser();
       // ~43 ms of audio: each check of the speaking loop covers everything since the last one.
       node.fftSize = 2048;
-      this.audioCtx.createMediaStreamSource(stream).connect(node);
+      this.context().createMediaStreamSource(stream).connect(node);
       return { node, data: new Float32Array(node.fftSize) };
     } catch {
       return null;
@@ -785,6 +868,8 @@ export class Voice {
       ignoreOffer: false,
       micAudio,
       screenAudio,
+      micAmp: null,
+      screenAmp: null,
       streams: new Map(),
       media: { camera: null, screen: null },
       analyser: null,
@@ -876,6 +961,8 @@ export class Voice {
         if (hasAudio && peer.screenAudio.srcObject !== stream) {
           peer.screenAudio.srcObject = stream;
           void peer.screenAudio.play().catch(() => undefined);
+          peer.screenAmp = this.amplify(stream, peer.screenAmp);
+          this.applyOutput();
         }
       } else if (id === peer.media.camera) {
         if (hasVideo) camera = stream;
@@ -883,6 +970,8 @@ export class Voice {
         if (peer.micAudio.srcObject !== stream) {
           peer.micAudio.srcObject = stream;
           void peer.micAudio.play().catch(() => undefined);
+          peer.micAmp = this.amplify(stream, peer.micAmp);
+          this.applyOutput();
         }
         if (peer.analyser?.streamId !== id) {
           const a = this.makeAnalyser(stream);
@@ -940,6 +1029,9 @@ export class Voice {
     p.pc.close();
     p.micAudio.srcObject = null;
     p.screenAudio.srcObject = null;
+    this.dropAmp(p.micAmp);
+    this.dropAmp(p.screenAmp);
+    p.micAmp = p.screenAmp = null;
     this.remoteVideo.update((all) => {
       const next = { ...all };
       delete next[sid];

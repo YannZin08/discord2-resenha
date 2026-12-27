@@ -2,7 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Store } from '../core/store';
 import type { Channel } from '../core/types';
 import { Ui } from '../core/ui';
-import { Voice } from '../core/voice';
+import { MAX_USER_VOLUME, Voice } from '../core/voice';
 import { channelLabel } from '../core/util';
 import { toggleStream } from './modals/go-live';
 import { Avatar, Icon, SrcObject } from './shared';
@@ -65,7 +65,7 @@ interface Tile {
                   <input
                     type="range"
                     min="0"
-                    max="100"
+                    [max]="maxVolume"
                     [value]="voice.streamVolume(t.userId)"
                     (input)="voice.setStreamVolume(t.userId, +$any($event.target).value)"
                     aria-label="Volume da transmissão"
@@ -138,6 +138,7 @@ export class VoiceStage {
   readonly compact = input(false);
   readonly store = inject(Store);
   readonly voice = inject(Voice);
+  readonly maxVolume = MAX_USER_VOLUME;
   readonly focus = signal<string | null>(null);
   /** Resolution actually being received for each stream tile, e.g. "4K". */
   readonly quality = signal<Record<string, string>>({});

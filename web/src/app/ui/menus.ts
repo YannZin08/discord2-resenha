@@ -3,7 +3,7 @@ import type { Nav } from '../core/nav';
 import type { Store } from '../core/store';
 import type { Channel, Guild } from '../core/types';
 import type { MenuItem, Ui } from '../core/ui';
-import type { Voice } from '../core/voice';
+import { MAX_USER_VOLUME, type Voice } from '../core/voice';
 import { copyText } from '../core/util';
 import { ChannelSettings, CreateChannel } from './modals/channel-modals';
 import { confirmDialog, promptDialog } from './modals/dialogs';
@@ -153,13 +153,13 @@ export function userMenuItems(
     if (inMyCall) {
       items.push({
         label: 'Volume do usuário',
-        slider: { value: voice.userVolume(userId), min: 0, max: 100, format: (v) => `${v}%`, onInput: (v) => voice.setUserVolume(userId, v) },
+        slider: { value: voice.userVolume(userId), min: 0, max: MAX_USER_VOLUME, format: (v) => `${v}%`, onInput: (v) => voice.setUserVolume(userId, v) },
       });
       const streaming = Object.values(store.voiceStates()).some((v) => v.userId === userId && v.stream && v.channelId === voice.channelId());
       if (streaming) {
         items.push({
           label: 'Volume da transmissão',
-          slider: { value: voice.streamVolume(userId), min: 0, max: 100, format: (v) => `${v}%`, onInput: (v) => voice.setStreamVolume(userId, v) },
+          slider: { value: voice.streamVolume(userId), min: 0, max: MAX_USER_VOLUME, format: (v) => `${v}%`, onInput: (v) => voice.setStreamVolume(userId, v) },
         });
       }
     }
