@@ -21,6 +21,15 @@ import {
 } from './util';
 
 /** The music bot is Nox, the same in every server. */
+/**
+ * Reads and drops a request body the route didn't use (the app sends "{}" on every POST/PUT).
+ * Cancelling it isn't enough: the worker in front keeps streaming it to us, and once our
+ * response is out the runtime throws "Can't read from request stream after response has been sent".
+ */
+async function drain(req: Request) {
+  if (req.body && !req.bodyUsed) await req.arrayBuffer().catch(() => undefined);
+}
+
 const NOX_NAME = 'Nox';
 const NOX_ABOUT = 'Nox, o bot de música do Resenha. Entre num canal de voz e digite /tocar seguido do link ou do nome da música.';
 /** Upload key of Nox's picture; a new picture needs a new key (files are cached forever). */
@@ -416,12 +425,12 @@ export class Hub extends DurableObject<Env> {
           },
         };
         const out = await route.handler(ctx);
-        // A body nobody read would be streamed after the response is sent, which the runtime rejects.
-        if (req.body && !req.bodyUsed) await req.body.cancel().catch(() => undefined);
+        await drain(req);
         return out instanceof Response ? out : json(out ?? { ok: true });
       }
       throw new HttpError(404, 'Não encontrado.');
     } catch (e) {
+      await drain(req);
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.error(e);
       return json({ error: 'Erro interno do servidor.' }, 500);

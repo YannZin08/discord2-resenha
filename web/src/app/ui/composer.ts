@@ -349,15 +349,14 @@ export class Composer {
     const next = t.slice(0, a) + s.insert + t.slice(b);
     this.text.set(next);
     this.suggestions.set([]);
+    // Right away, not on a timer: a delayed write would wipe out what's typed in the meantime.
     const caret = a + s.insert.length;
-    setTimeout(() => {
-      const el = this.box()?.nativeElement;
-      if (!el) return;
-      el.value = next;
-      el.setSelectionRange(caret, caret);
-      el.focus();
-      this.resize();
-    });
+    const el = this.box()?.nativeElement;
+    if (!el) return;
+    el.value = next;
+    el.setSelectionRange(caret, caret);
+    el.focus();
+    this.resize();
   }
 
   // ---------------------------------------------------------------- keys
@@ -453,12 +452,10 @@ export class Composer {
         const pos = el?.selectionStart ?? t.length;
         const next = t.slice(0, pos) + emoji + t.slice(pos);
         this.text.set(next);
-        setTimeout(() => {
-          if (!el) return;
-          el.value = next;
-          el.setSelectionRange(pos + emoji.length, pos + emoji.length);
-          el.focus();
-        });
+        if (!el) return;
+        el.value = next;
+        el.setSelectionRange(pos + emoji.length, pos + emoji.length);
+        el.focus();
       },
       true,
     );

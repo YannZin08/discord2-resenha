@@ -3543,6 +3543,25 @@ app-voice-stage {
   top: -6px;
   margin-left: 12px;
 }
+/* Invisible bridge over the gap, so moving the mouse to the submenu doesn't close it on the way. */
+.menu.submenu::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -14px;
+  width: 14px;
+}
+.menu.submenu.flip::before {
+  left: auto;
+  right: -14px;
+}
+.menu.submenu.flip {
+  left: auto;
+  right: 100%;
+  margin-left: 0;
+  margin-right: 12px;
+}
 .menu-item {
   position: relative;
   display: flex;

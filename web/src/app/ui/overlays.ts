@@ -36,7 +36,7 @@ import { Avatar, Icon } from './shared';
           [class.danger]="item.danger"
           [class.disabled]="item.disabled"
           [class.has-sub]="!!item.submenu"
-          (mouseenter)="hovered.set($index)"
+          (mouseenter)="hover($index, item, $event)"
           (mouseleave)="hovered.set(-1)"
           (click)="run(item, $event)"
         >
@@ -59,7 +59,7 @@ import { Avatar, Icon } from './shared';
             <app-icon [name]="item.icon" [size]="18" />
           }
           @if (item.submenu && hovered() === $index && !sheet()) {
-            <div class="menu submenu"><app-menu-list [items]="item.submenu" /></div>
+            <div class="menu submenu" [class.flip]="subFlip()" [style.top.px]="subTop()"><app-menu-list [items]="item.submenu" /></div>
           }
         </div>
       }
@@ -73,6 +73,19 @@ export class MenuList {
   readonly sheet = input(false);
   readonly openSub = output<MenuItem[]>();
   readonly hovered = signal(-1);
+  /** A submenu that wouldn't fit opens to the left and/or higher up, so it stays on screen. */
+  readonly subFlip = signal(false);
+  readonly subTop = signal(-6);
+
+  hover(index: number, item: MenuItem, e: MouseEvent) {
+    this.hovered.set(index);
+    if (!item.submenu) return;
+    const r = (e.currentTarget as Element).getBoundingClientRect();
+    const width = 240;
+    const height = item.submenu.length * 34 + 12;
+    this.subFlip.set(r.right + 12 + width > window.innerWidth);
+    this.subTop.set(Math.min(-6, window.innerHeight - 8 - height - r.top));
+  }
   private sliderValues = new Map<MenuItem, number>();
 
   run(item: MenuItem, e: MouseEvent) {
