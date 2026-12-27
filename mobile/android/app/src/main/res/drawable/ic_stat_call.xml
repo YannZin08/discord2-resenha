@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: the Resenha balloon, white on transparent as Android requires. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M3.8,32V14.6Q3.8,6 12.8,5.4L36.5,3.9Q44.2,3.5 44.2,11V27Q44.2,36.1 35.2,36.1H19.8L13.8,43.4L5.9,36.3Q3.8,34.4 3.8,32Z" />
+</vector>

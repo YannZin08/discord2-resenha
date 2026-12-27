@@ -1,6 +1,7 @@
 import { Component, HostListener, computed, effect, inject } from '@angular/core';
 import { loadEmojis } from './core/emoji';
 import { enableLongPress } from './core/long-press';
+import { Native } from './core/native';
 import { Nav } from './core/nav';
 import { Prefs } from './core/prefs';
 import { Session } from './core/session';
@@ -77,6 +78,7 @@ export class App {
   constructor() {
     void this.session.init();
     enableLongPress();
+    inject(Native).init();
     effect(() => applyTheme(this.prefs.data().theme, this.prefs.data().chatFont, this.prefs.data().accent, this.prefs.data().messageStyle));
     // The full emoji list (for :nomes: and the picker) comes in once the app is open.
     effect(() => {

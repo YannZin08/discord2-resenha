@@ -1,0 +1,18 @@
+{
+  "appId": "app.resenha.android",
+  "appName": "Resenha",
+  "webDir": "www",
+  "server": {
+    "url": "https://resenha.yannzinfelipe.workers.dev/channels/@me",
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#1b1225"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

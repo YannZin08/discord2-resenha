@@ -1,0 +1,17 @@
+{
+  "name": "resenha-mobile",
+  "private": true,
+  "description": "App Android do Resenha (Capacitor): abre o site publicado num app instalável.",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "cap sync android && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
