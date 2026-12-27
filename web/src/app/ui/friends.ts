@@ -42,7 +42,7 @@ type Tab = 'online' | 'all' | 'pending' | 'blocked' | 'add';
               <h2>ADICIONAR AMIGO</h2>
               <p>Você pode adicionar amigos com o nome de usuário deles.</p>
               <form class="add-friend-box" [class.error]="addError()" [class.success]="addOk()" (ngSubmit)="add()">
-                <input name="u" [(ngModel)]="username" placeholder="Você pode adicionar amigos com o nome de usuário deles." autocomplete="off" />
+                <input name="u" [(ngModel)]="username" placeholder="Nome de usuário, ex.: ana.silva" autocomplete="off" />
                 <button class="btn btn-brand" type="submit" [disabled]="!username.trim()">Enviar pedido de amizade</button>
               </form>
               @if (addError()) {
