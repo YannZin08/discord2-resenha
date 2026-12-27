@@ -47,9 +47,10 @@ export class Soundboard {
       this.askedAt = 0;
       this.ui.toast(String(msg.message), 'error');
     });
-    // Leaving the call or deafening silences the call's sounds (previews keep going).
+    // Leaving the call or deafening silences every sound, previews too. (Previews outside a call still
+    // play: this only runs when the call or the deafen state changes.)
     effect(() => {
-      if (!this.voice.channelId() || this.voice.deaf()) untracked(() => this.stopAll(true));
+      if (!this.voice.channelId() || this.voice.deaf()) untracked(() => this.stopAll());
     });
     // Volume and output device changes apply to what's already playing.
     effect(() => {
@@ -70,10 +71,13 @@ export class Soundboard {
     this.gateway.send({ op: 'sound', soundId: s.id });
   }
 
-  /** Plays a sound only for us; again while it plays stops it. */
+  /**
+   * Plays a sound only for us. While it plays (as a preview or from the call) the same button is
+   * "Parar" and silences it on this device; the others in the call keep hearing theirs.
+   */
   preview(s: Sound) {
-    const cur = [...this.active].find((p) => p.soundId === s.id && p.userId === null);
-    if (cur) this.finish(cur);
+    const cur = [...this.active].filter((p) => p.soundId === s.id);
+    if (cur.length) cur.forEach((p) => this.finish(p));
     else this.start(s.id, s.volume, null);
   }
 
